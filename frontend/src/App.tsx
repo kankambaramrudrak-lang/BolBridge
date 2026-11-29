@@ -236,10 +236,12 @@ function SubtitlePanel({
   title,
   entries,
   emptyMessage,
+  textField,
 }: {
   title: string
   entries: SubtitleEntry[]
   emptyMessage: string
+  textField: 'originalText' | 'translatedText'
 }) {
   return (
     <div className="subtitle-panel">
@@ -260,7 +262,7 @@ function SubtitlePanel({
                   </span>
                   <span className="subtitle-time">{formatTime(entry.timestamp)}</span>
                 </div>
-                <div className="subtitle-text">{entry.originalText || entry.translatedText}</div>
+                <div className="subtitle-text">{entry[textField]}</div>
               </div>
             ))}
           </div>
@@ -340,22 +342,20 @@ function SubtitlePanels({
   subtitles: SubtitleEntry[]
   translationEnabled: boolean
 }) {
-  // Filter subtitles: show all for current user, translated for others when enabled
-  const originalEntries = subtitles.filter(s => s.isCurrentUser || !translationEnabled)
-  const translatedEntries = subtitles.filter(s => !s.isCurrentUser && translationEnabled)
-
   return (
     <div className="subtitle-panels">
       <SubtitlePanel
-        title="Original"
-        entries={originalEntries}
-        emptyMessage="Speak to see original text here"
+        title="Original — Hindi"
+        entries={subtitles}
+        emptyMessage="Speak in Hindi to see your original words here"
+        textField="originalText"
       />
       {translationEnabled && (
         <SubtitlePanel
-          title="Translated"
-          entries={translatedEntries}
-          emptyMessage="Translated text will appear here"
+          title="Translated — Telugu"
+          entries={subtitles}
+          emptyMessage="Your Telugu translation will appear here"
+          textField="translatedText"
         />
       )}
     </div>
@@ -369,6 +369,8 @@ function MeetingRoom({
   subtitles,
   micState,
   translationEnabled,
+  statusMessage,
+  generatedAudioUrl,
   onLeave,
   onMicStart,
   onMicEnd,
@@ -380,6 +382,8 @@ function MeetingRoom({
   subtitles: SubtitleEntry[]
   micState: 'idle' | 'recording' | 'processing' | 'disabled'
   translationEnabled: boolean
+  statusMessage: string
+  generatedAudioUrl: string | null
   onLeave: () => void
   onMicStart: () => void
   onMicEnd: () => void
@@ -413,9 +417,24 @@ function MeetingRoom({
             />
             <p className="mic-hint">
               {micState === 'recording'
-                ? 'Hold to record, release to send'
-                : 'Press and hold to speak'}
+                ? 'Recording Hindi... release to translate'
+                : micState === 'processing'
+                  ? 'Your speech is being translated...'
+                  : 'Press and hold to speak in Hindi'}
             </p>
+
+            {statusMessage && (
+              <p className="mic-hint" role="status">{statusMessage}</p>
+            )}
+
+            {generatedAudioUrl && (
+              <div className="generated-audio">
+                <p className="mic-hint">Generated Telugu voice</p>
+                <audio controls src={generatedAudioUrl}>
+                  Your browser does not support audio playback.
+                </audio>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -492,8 +511,8 @@ function LandingPage({
           </div>
 
           <p className="landing-note">
-            <strong>Note:</strong> This is a UI prototype. Speech recognition, translation, and text-to-speech
-            functionality are not yet implemented.
+            <strong>Current AI support:</strong> Record Hindi speech to receive a Telugu translation
+            and generated Telugu voice. This is a turn-based interpreter prototype.
           </p>
         </main>
       </div>
@@ -516,6 +535,69 @@ function App() {
   const [isJoining, setIsJoining] = useState(false)
 
   const micTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const mediaStreamRef = useRef<MediaStream | null>(null)
+  const audioChunksRef = useRef<Blob[]>([])
+  const [statusMessage, setStatusMessage] = useState('')
+  const [generatedAudioUrl, setGeneratedAudioUrl] = useState<string | null>(null)
+
+  const processRecordedAudio = useCallback(async (audioBlob: Blob, extension: string) => {
+    setMicState('processing')
+    setStatusMessage('Sending your speech to the local AI pipeline...')
+
+    try {
+      const formData = new FormData()
+      formData.append('file', audioBlob, `bolbridge-recording.${extension}`)
+
+      const response = await fetch('/api/process-audio', {
+        method: 'POST',
+        body: formData,
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.detail || 'Audio processing failed.')
+      }
+
+      const currentUser = participants.find((participant) => participant.isCurrentUser)
+      if (!currentUser) {
+        throw new Error('Could not identify the current room participant.')
+      }
+
+      const newEntry: SubtitleEntry = {
+        id: generateId(),
+        participantId: currentUser.id,
+        participantName: currentUser.name,
+        originalText: data.original_text,
+        translatedText: data.translated_text,
+        timestamp: new Date(),
+        isCurrentUser: true,
+      }
+
+      setSubtitles((previous) => [...previous, newEntry])
+
+      const audioResponse = await fetch(`${data.audio_url}`)
+      if (!audioResponse.ok) {
+        throw new Error('Translation succeeded, but generated audio could not be loaded.')
+      }
+
+      const audioBlobResponse = await audioResponse.blob()
+      const objectUrl = URL.createObjectURL(audioBlobResponse)
+
+      setGeneratedAudioUrl((previous) => {
+        if (previous) URL.revokeObjectURL(previous)
+        return objectUrl
+      })
+
+      setStatusMessage('Translation complete. Your Telugu voice is ready.')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Something went wrong.'
+      setStatusMessage(`Error: ${message}`)
+    } finally {
+      setMicState('idle')
+    }
+  }, [participants])
 
   const handleCreateRoom = useCallback(() => {
     if (!userName.trim()) return
@@ -579,10 +661,27 @@ function App() {
     setParticipants([])
     setSubtitles([])
     setMicState('idle')
+    setStatusMessage('')
+
     if (micTimeoutRef.current) {
       clearTimeout(micTimeoutRef.current)
       micTimeoutRef.current = null
     }
+
+    const recorder = mediaRecorderRef.current
+    if (recorder) {
+      recorder.onstop = null
+      if (recorder.state === 'recording') recorder.stop()
+    }
+
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop())
+    mediaStreamRef.current = null
+    mediaRecorderRef.current = null
+
+    setGeneratedAudioUrl((previous) => {
+      if (previous) URL.revokeObjectURL(previous)
+      return null
+    })
   }, [])
 
   const handleMicEnd = useCallback(() => {
@@ -591,45 +690,85 @@ function App() {
       micTimeoutRef.current = null
     }
 
-    if (micState !== 'recording') return
+    const recorder = mediaRecorderRef.current
+    if (recorder && recorder.state === 'recording') {
+      recorder.stop()
+    }
+  }, [])
 
-    setMicState('processing')
+  const handleMicStart = useCallback(async () => {
+    if (micState === 'recording' || micState === 'processing') return
 
-    // Simulate processing delay
-    setTimeout(() => {
-      // Add a mock subtitle entry
-      const currentUser = participants.find(p => p.isCurrentUser)
-      if (currentUser) {
-        const mockOriginal = 'This is a simulated speech recognition result.'
-        const mockTranslated = selectedLanguage === 'en'
-          ? 'यह एक अनुवाद उदाहरण है।'
-          : selectedLanguage === 'hi'
-            ? 'ఇది ఒక అనువాద ఉదాహరణ.'
-            : 'This is a translation example.'
+    if (selectedLanguage !== 'hi') {
+      setStatusMessage('The current AI pipeline supports Hindi speech only. Select Hindi as your language.')
+      return
+    }
 
-        const newEntry: SubtitleEntry = {
-          id: generateId(),
-          participantId: currentUser.id,
-          participantName: currentUser.name,
-          originalText: mockOriginal,
-          translatedText: mockTranslated,
-          timestamp: new Date(),
-          isCurrentUser: true,
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      setStatusMessage('Your browser does not support microphone recording.')
+      return
+    }
+
+    try {
+      setStatusMessage('Requesting microphone permission...')
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      mediaStreamRef.current = stream
+
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')
+          ? 'audio/ogg;codecs=opus'
+          : ''
+
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream)
+
+      audioChunksRef.current = []
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) audioChunksRef.current.push(event.data)
+      }
+
+      recorder.onstop = () => {
+        const blob = new Blob(audioChunksRef.current, {
+          type: recorder.mimeType || 'audio/webm',
+        })
+
+        const extension = recorder.mimeType.includes('ogg') ? 'ogg'
+          : recorder.mimeType.includes('mp4') ? 'mp4'
+          : 'webm'
+
+        stream.getTracks().forEach((track) => track.stop())
+        mediaStreamRef.current = null
+        mediaRecorderRef.current = null
+
+        if (blob.size === 0) {
+          setMicState('idle')
+          setStatusMessage('No audio was captured. Please try again.')
+          return
         }
 
-        setSubtitles(prev => [...prev, newEntry])
+        void processRecordedAudio(blob, extension)
       }
-      setMicState('idle')
-    }, 1500)
-  }, [micState, participants, selectedLanguage])
 
-  const handleMicStart = useCallback(() => {
-    setMicState('recording')
-    // Simulate auto-stop after 10 seconds max
-    micTimeoutRef.current = setTimeout(() => {
-      handleMicEnd()
-    }, 10000)
-  }, [handleMicEnd])
+      mediaRecorderRef.current = recorder
+      recorder.start()
+      setMicState('recording')
+      setStatusMessage('Recording Hindi speech...')
+
+      micTimeoutRef.current = setTimeout(() => {
+        handleMicEnd()
+      }, 10000)
+    } catch (error) {
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop())
+      mediaStreamRef.current = null
+      setMicState('idle')
+
+      const message = error instanceof Error ? error.message : 'Microphone access failed.'
+      setStatusMessage(`Microphone error: ${message}`)
+    }
+  }, [micState, selectedLanguage, processRecordedAudio, handleMicEnd])
 
   const handleTranslationToggle = useCallback((enabled: boolean) => {
     setTranslationEnabled(enabled)
@@ -661,6 +800,8 @@ function App() {
       subtitles={subtitles}
       micState={micState}
       translationEnabled={translationEnabled}
+      statusMessage={statusMessage}
+      generatedAudioUrl={generatedAudioUrl}
       onLeave={handleLeaveRoom}
       onMicStart={handleMicStart}
       onMicEnd={handleMicEnd}

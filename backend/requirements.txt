@@ -1,0 +1,38 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# CPU-only AI runtime
+torch==2.15.0+cpu
+numpy==2.5.5
+
+# Speech recognition
+faster-whisper==1.2.1
+ctranslate2==4.9.1
+av==18.1.0
+onnxruntime==1.32.0
+
+# Translation
+transformers==4.53.2
+tokenizers==0.21.4
+sentencepiece==0.2.3
+indictranstoolkit==1.1.1
+indic-nlp-library-itt==0.1.1
+sacrebleu==2.6.0
+sacremoses==0.2.0
+cython==3.3.2
+pandas==3.1.1
+morfessor==2.0.6
+
+# TTS and model loading
+huggingface-hub==0.36.2
+safetensors==0.8.0
+accelerate==1.16.0
+
+# Backend
+fastapi==0.165.0
+uvicorn==0.55.0
+python-multipart==0.0.34
+
+# Supporting dependencies
+protobuf==7.36.2
+PyYAML==6.0.4
+scipy==1.18.1
