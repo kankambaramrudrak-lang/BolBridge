@@ -67,5 +67,8 @@ backend/generated_audio/
 backend/uploads/
 frontend/src/App.tsx.backup
 
+# Model cache (populated on first run, not committed)
+hf_cache/
+
 # Backup files
 *.backup

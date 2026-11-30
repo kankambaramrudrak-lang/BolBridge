@@ -1,8 +1,8 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import './App.css'
 
 // Types
-type Language = 'en' | 'hi' | 'te'
+type Language = 'hi' | 'te'
 type View = 'landing' | 'room'
 
 interface LanguageOption {
@@ -31,13 +31,11 @@ interface SubtitleEntry {
 }
 
 const LANGUAGES: LanguageOption[] = [
-  { code: 'en', name: 'English', nativeName: 'English', flag: '🇺🇸' },
   { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', flag: '🇮🇳' },
   { code: 'te', name: 'Telugu', nativeName: 'తెలుగు', flag: '🇮🇳' },
 ]
 
 const LANGUAGE_NAMES: Record<Language, string> = {
-  en: 'English',
   hi: 'Hindi',
   te: 'Telugu',
 }
@@ -51,35 +49,6 @@ function formatTime(date: Date): string {
 }
 
 // Components
-
-function LanguageSelector({
-  selectedLanguage,
-  onChange,
-  label = 'Your Language',
-}: {
-  selectedLanguage: Language
-  onChange: (lang: Language) => void
-  label?: string
-}) {
-  return (
-    <div className="language-selector">
-      <label className="selector-label">{label}</label>
-      <div className="selector-options">
-        {LANGUAGES.map((lang) => (
-          <button
-            key={lang.code}
-            className={`selector-option ${selectedLanguage === lang.code ? 'active' : ''}`}
-            onClick={() => onChange(lang.code)}
-            aria-pressed={selectedLanguage === lang.code}
-          >
-            <span className="flag">{lang.flag}</span>
-            <span className="name">{lang.nativeName}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 function RoomCodeInput({
   value,
@@ -175,15 +144,24 @@ function MicButton({
     onTapStart()
   }, [disabled, isProcessing, onTapStart])
 
-  const handleMouseUp = useCallback(() => {
+  const handleMouseUp = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation()
     if (disabled || isProcessing) return
     onTapEnd()
   }, [disabled, isProcessing, onTapEnd])
 
-  const handleMouseLeave = useCallback(() => {
-    if (disabled || isProcessing) return
-    onTapEnd()
-  }, [disabled, isProcessing, onTapEnd])
+  useEffect(() => {
+    if (!isRecording) return
+
+    const handleWindowMouseUp = () => {
+      onTapEnd()
+    }
+
+    window.addEventListener('mouseup', handleWindowMouseUp)
+    return () => {
+      window.removeEventListener('mouseup', handleWindowMouseUp)
+    }
+  }, [isRecording, onTapEnd])
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     e.preventDefault()
@@ -192,6 +170,12 @@ function MicButton({
   }, [disabled, isProcessing, onTapStart])
 
   const handleTouchEnd = useCallback((e: React.TouchEvent) => {
+    e.preventDefault()
+    if (disabled || isProcessing) return
+    onTapEnd()
+  }, [disabled, isProcessing, onTapEnd])
+
+  const handleTouchCancel = useCallback((e: React.TouchEvent) => {
     e.preventDefault()
     if (disabled || isProcessing) return
     onTapEnd()
@@ -216,9 +200,9 @@ function MicButton({
       className={`mic-button ${state}`}
       onMouseDown={handleMouseDown}
       onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseLeave}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchCancel}
       disabled={disabled || isProcessing}
       aria-label={ariaLabel}
       aria-pressed={isRecording}
@@ -296,19 +280,25 @@ function TranslationToggle({
 
 function RoomHeader({
   roomCode,
-  currentUserLanguage,
   onLeave,
 }: {
   roomCode: string
-  currentUserLanguage: Language
   onLeave: () => void
 }) {
   return (
     <header className="room-header">
       <div className="room-info">
         <span className="room-code">Room: <strong>{roomCode}</strong></span>
-        <span className="current-language">
-          Your language: {LANGUAGES.find(l => l.code === currentUserLanguage)?.flag} {LANGUAGE_NAMES[currentUserLanguage]}
+        <span className="pipeline-indicator">
+          <span className="pipeline-step">
+            <span className="flag">🇮🇳</span>
+            <span className="lang-name">Hindi</span>
+          </span>
+          <span className="pipeline-arrow" aria-hidden="true">→</span>
+          <span className="pipeline-step">
+            <span className="flag">🇮🇳</span>
+            <span className="lang-name">Telugu</span>
+          </span>
         </span>
       </div>
       <button className="btn btn-secondary leave-btn" onClick={onLeave}>
@@ -364,10 +354,10 @@ function SubtitlePanels({
 
 function MeetingRoom({
   roomCode,
-  userLanguage,
   participants,
   subtitles,
   micState,
+  aiPipelineLoaded,
   translationEnabled,
   statusMessage,
   generatedAudioUrl,
@@ -377,10 +367,10 @@ function MeetingRoom({
   onTranslationToggle,
 }: {
   roomCode: string
-  userLanguage: Language
   participants: Participant[]
   subtitles: SubtitleEntry[]
   micState: 'idle' | 'recording' | 'processing' | 'disabled'
+  aiPipelineLoaded: boolean | null
   translationEnabled: boolean
   statusMessage: string
   generatedAudioUrl: string | null
@@ -391,7 +381,7 @@ function MeetingRoom({
 }) {
   return (
     <main className="meeting-room">
-      <RoomHeader roomCode={roomCode} currentUserLanguage={userLanguage} onLeave={onLeave} />
+      <RoomHeader roomCode={roomCode} onLeave={onLeave} />
 
       <div className="room-content">
         <aside className="sidebar">
@@ -416,11 +406,15 @@ function MeetingRoom({
               disabled={micState === 'disabled'}
             />
             <p className="mic-hint">
-              {micState === 'recording'
-                ? 'Recording Hindi... release to translate'
-                : micState === 'processing'
-                  ? 'Your speech is being translated...'
-                  : 'Press and hold to speak in Hindi'}
+              {micState === 'disabled'
+                ? aiPipelineLoaded === null
+                  ? 'Checking voice translation availability...'
+                  : 'Voice translation is currently unavailable. AI models are not ready.'
+                : micState === 'recording'
+                  ? 'Recording Hindi... release to translate (max 60s)'
+                  : micState === 'processing'
+                    ? 'Your speech is being translated...'
+                    : 'Press and hold to speak in Hindi (up to 60s)'}
             </p>
 
             {statusMessage && (
@@ -443,8 +437,6 @@ function MeetingRoom({
 }
 
 function LandingPage({
-  selectedLanguage,
-  onLanguageChange,
   roomCode,
   onRoomCodeChange,
   onCreateRoom,
@@ -453,9 +445,8 @@ function LandingPage({
   isJoining,
   userName,
   onUserNameChange,
+  aiPipelineLoaded,
 }: {
-  selectedLanguage: Language
-  onLanguageChange: (lang: Language) => void
   roomCode: string
   onRoomCodeChange: (code: string) => void
   onCreateRoom: () => void
@@ -464,6 +455,7 @@ function LandingPage({
   isJoining: boolean
   userName: string
   onUserNameChange: (name: string) => void
+  aiPipelineLoaded: boolean | null
 }) {
   return (
     <div className="landing-page">
@@ -477,11 +469,18 @@ function LandingPage({
         </header>
 
         <main className="landing-main">
-          <LanguageSelector
-            selectedLanguage={selectedLanguage}
-            onChange={onLanguageChange}
-            label="Select Your Language"
-          />
+          <div className="pipeline-indicator">
+            <span className="pipeline-step">
+              <span className="flag">🇮🇳</span>
+              <span className="lang-name">Hindi</span>
+            </span>
+            <span className="pipeline-arrow" aria-hidden="true">→</span>
+            <span className="pipeline-step">
+              <span className="flag">🇮🇳</span>
+              <span className="lang-name">Telugu</span>
+            </span>
+            <span className="pipeline-label">(voice → text → translation → voice)</span>
+          </div>
 
           <div className="name-input-group">
             <label className="selector-label">Your Name</label>
@@ -514,6 +513,13 @@ function LandingPage({
             <strong>Current AI support:</strong> Record Hindi speech to receive a Telugu translation
             and generated Telugu voice. This is a turn-based interpreter prototype.
           </p>
+
+          {aiPipelineLoaded === false && (
+            <p className="landing-note" role="status">
+              <strong>Voice AI unavailable:</strong> The translation pipeline is currently offline.
+              You can still open a room to view the interface, but speech recording is disabled.
+            </p>
+          )}
         </main>
       </div>
     </div>
@@ -524,7 +530,6 @@ function LandingPage({
 function App() {
   const [view, setView] = useState<View>('landing')
   const [userName, setUserName] = useState('')
-  const [selectedLanguage, setSelectedLanguage] = useState<Language>('en')
   const [roomCode, setRoomCode] = useState('')
   const [roomId, setRoomId] = useState<string | null>(null)
   const [participants, setParticipants] = useState<Participant[]>([])
@@ -538,8 +543,49 @@ function App() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const mediaStreamRef = useRef<MediaStream | null>(null)
   const audioChunksRef = useRef<Blob[]>([])
+  const isStartingRef = useRef(false)
+  const shouldStopAfterStartRef = useRef(false)
+  const micRequestIdRef = useRef(0)
+  const MAX_RECORDING_MS = 60000
   const [statusMessage, setStatusMessage] = useState('')
   const [generatedAudioUrl, setGeneratedAudioUrl] = useState<string | null>(null)
+  const [aiPipelineLoaded, setAiPipelineLoaded] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    let isMounted = true
+
+    const checkHealth = async () => {
+      try {
+        const response = await fetch('/health', { cache: 'no-store' })
+        if (!response.ok) {
+          if (isMounted) setAiPipelineLoaded(false)
+          return
+        }
+        const data = (await response.json()) as { ai_pipeline_loaded?: boolean }
+        if (isMounted) {
+          setAiPipelineLoaded(Boolean(data.ai_pipeline_loaded))
+        }
+      } catch {
+        if (isMounted) {
+          setAiPipelineLoaded(false)
+        }
+      }
+    }
+
+    void checkHealth()
+    const intervalId = setInterval(() => {
+      void checkHealth()
+    }, 10000)
+
+    return () => {
+      isMounted = false
+      clearInterval(intervalId)
+    }
+  }, [])
+
+  // Fixed pipeline: Hindi → Telugu (only supported direction for MVP)
+  const SOURCE_LANGUAGE: Language = 'hi'
+  const TARGET_LANGUAGE: Language = 'te'
 
   const processRecordedAudio = useCallback(async (audioBlob: Blob, extension: string) => {
     setMicState('processing')
@@ -548,16 +594,36 @@ function App() {
     try {
       const formData = new FormData()
       formData.append('file', audioBlob, `bolbridge-recording.${extension}`)
+      formData.append('source_language', SOURCE_LANGUAGE)
+      formData.append('target_language', TARGET_LANGUAGE)
 
       const response = await fetch('/api/process-audio', {
         method: 'POST',
         body: formData,
       })
 
-      const data = await response.json()
+      const data = (await response.json().catch(() => ({}))) as {
+        detail?: string
+        original_text?: string
+        translated_text?: string
+        audio_url?: string | null
+      }
 
       if (!response.ok) {
-        throw new Error(data.detail || 'Audio processing failed.')
+        if (response.status === 503) {
+          setAiPipelineLoaded(false)
+          throw new Error('Voice translation is currently unavailable. Please try again later.')
+        }
+        if (response.status === 413) {
+          throw new Error('Recording is too large to process (max 5 MB). Please record a shorter clip.')
+        }
+        if (response.status === 400) {
+          throw new Error('Unsupported audio format. Please try recording again.')
+        }
+        if (response.status === 422 && typeof data.detail === 'string' && data.detail.trim()) {
+          throw new Error(data.detail)
+        }
+        throw new Error('Could not process your speech right now. Please try again.')
       }
 
       const currentUser = participants.find((participant) => participant.isCurrentUser)
@@ -569,31 +635,35 @@ function App() {
         id: generateId(),
         participantId: currentUser.id,
         participantName: currentUser.name,
-        originalText: data.original_text,
-        translatedText: data.translated_text,
+        originalText: data.original_text ?? '',
+        translatedText: data.translated_text ?? '',
         timestamp: new Date(),
         isCurrentUser: true,
       }
 
       setSubtitles((previous) => [...previous, newEntry])
 
-      const audioResponse = await fetch(`${data.audio_url}`)
-      if (!audioResponse.ok) {
-        throw new Error('Translation succeeded, but generated audio could not be loaded.')
+      if (data.audio_url) {
+        const audioResponse = await fetch(data.audio_url)
+        if (!audioResponse.ok) throw new Error('Generated audio could not be loaded.')
+        const audioBlobResponse = await audioResponse.blob()
+        const objectUrl = URL.createObjectURL(audioBlobResponse)
+        setGeneratedAudioUrl((previous) => {
+          if (previous) URL.revokeObjectURL(previous)
+          return objectUrl
+        })
+      } else {
+        setGeneratedAudioUrl(null)
       }
 
-      const audioBlobResponse = await audioResponse.blob()
-      const objectUrl = URL.createObjectURL(audioBlobResponse)
-
-      setGeneratedAudioUrl((previous) => {
-        if (previous) URL.revokeObjectURL(previous)
-        return objectUrl
-      })
-
-      setStatusMessage('Translation complete. Your Telugu voice is ready.')
+      setStatusMessage(data.audio_url ? 'Translation complete. Telugu voice is ready.' : 'Translation complete. Voice output is not available for this target language yet.')
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Something went wrong.'
-      setStatusMessage(`Error: ${message}`)
+      if (error instanceof TypeError) {
+        setStatusMessage('Unable to reach the translation service. Please check your connection and try again.')
+      } else {
+        const message = error instanceof Error ? error.message : 'Something went wrong. Please try again.'
+        setStatusMessage(message)
+      }
     } finally {
       setMicState('idle')
     }
@@ -612,7 +682,7 @@ function App() {
       const currentUser: Participant = {
         id: generateId(),
         name: userName.trim(),
-        language: selectedLanguage,
+        language: 'hi' as Language,
         isCurrentUser: true,
         isSpeaking: false,
       }
@@ -621,7 +691,7 @@ function App() {
       setView('room')
       setIsCreating(false)
     }, 800)
-  }, [userName, selectedLanguage])
+  }, [userName])
 
   const handleJoinRoom = useCallback(() => {
     if (!userName.trim() || roomCode.length !== 6) return
@@ -634,16 +704,16 @@ function App() {
       const currentUser: Participant = {
         id: generateId(),
         name: userName.trim(),
-        language: selectedLanguage,
+        language: 'hi' as Language,
         isCurrentUser: true,
         isSpeaking: false,
       }
 
-      // Simulate another participant already in room
+      // Simulate another participant already in room (Telugu speaker)
       const otherParticipant: Participant = {
         id: generateId(),
         name: 'Demo User',
-        language: selectedLanguage === 'en' ? 'hi' : 'en',
+        language: 'te' as Language,
         isCurrentUser: false,
         isSpeaking: false,
       }
@@ -652,9 +722,10 @@ function App() {
       setView('room')
       setIsJoining(false)
     }, 800)
-  }, [userName, roomCode, selectedLanguage])
+  }, [userName, roomCode])
 
   const handleLeaveRoom = useCallback(() => {
+    micRequestIdRef.current += 1
     setView('landing')
     setRoomId(null)
     setRoomCode('')
@@ -662,6 +733,8 @@ function App() {
     setSubtitles([])
     setMicState('idle')
     setStatusMessage('')
+    isStartingRef.current = false
+    shouldStopAfterStartRef.current = false
 
     if (micTimeoutRef.current) {
       clearTimeout(micTimeoutRef.current)
@@ -690,6 +763,11 @@ function App() {
       micTimeoutRef.current = null
     }
 
+    if (isStartingRef.current) {
+      shouldStopAfterStartRef.current = true
+      return
+    }
+
     const recorder = mediaRecorderRef.current
     if (recorder && recorder.state === 'recording') {
       recorder.stop()
@@ -697,10 +775,14 @@ function App() {
   }, [])
 
   const handleMicStart = useCallback(async () => {
-    if (micState === 'recording' || micState === 'processing') return
-
-    if (selectedLanguage !== 'hi') {
-      setStatusMessage('The current AI pipeline supports Hindi speech only. Select Hindi as your language.')
+    if (
+      !aiPipelineLoaded ||
+      isStartingRef.current ||
+      mediaRecorderRef.current ||
+      micState === 'recording' ||
+      micState === 'processing' ||
+      micState === 'disabled'
+    ) {
       return
     }
 
@@ -709,9 +791,30 @@ function App() {
       return
     }
 
+    const requestId = ++micRequestIdRef.current
+    isStartingRef.current = true
+    shouldStopAfterStartRef.current = false
+
     try {
       setStatusMessage('Requesting microphone permission...')
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+
+      if (requestId !== micRequestIdRef.current) {
+        stream.getTracks().forEach((track) => track.stop())
+        isStartingRef.current = false
+        shouldStopAfterStartRef.current = false
+        return
+      }
+
+      if (shouldStopAfterStartRef.current) {
+        stream.getTracks().forEach((track) => track.stop())
+        isStartingRef.current = false
+        shouldStopAfterStartRef.current = false
+        setMicState('idle')
+        setStatusMessage('Recording stopped before any audio was captured. Hold the button while speaking.')
+        return
+      }
+
       mediaStreamRef.current = stream
 
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
@@ -730,7 +833,26 @@ function App() {
         if (event.data.size > 0) audioChunksRef.current.push(event.data)
       }
 
+      recorder.onerror = () => {
+        if (micTimeoutRef.current) {
+          clearTimeout(micTimeoutRef.current)
+          micTimeoutRef.current = null
+        }
+        isStartingRef.current = false
+        shouldStopAfterStartRef.current = false
+        stream.getTracks().forEach((track) => track.stop())
+        mediaStreamRef.current = null
+        mediaRecorderRef.current = null
+        setMicState('idle')
+        setStatusMessage('Microphone recording failed. Please try again.')
+      }
+
       recorder.onstop = () => {
+        if (micTimeoutRef.current) {
+          clearTimeout(micTimeoutRef.current)
+          micTimeoutRef.current = null
+        }
+
         const blob = new Blob(audioChunksRef.current, {
           type: recorder.mimeType || 'audio/webm',
         })
@@ -754,32 +876,46 @@ function App() {
 
       mediaRecorderRef.current = recorder
       recorder.start()
+      isStartingRef.current = false
       setMicState('recording')
-      setStatusMessage('Recording Hindi speech...')
+      setStatusMessage('Recording Hindi speech... release when finished.')
 
       micTimeoutRef.current = setTimeout(() => {
+        setStatusMessage('Maximum 60-second recording length reached. Processing your speech...')
         handleMicEnd()
-      }, 10000)
+      }, MAX_RECORDING_MS)
     } catch (error) {
+      isStartingRef.current = false
+      shouldStopAfterStartRef.current = false
       mediaStreamRef.current?.getTracks().forEach((track) => track.stop())
       mediaStreamRef.current = null
+      mediaRecorderRef.current = null
       setMicState('idle')
 
-      const message = error instanceof Error ? error.message : 'Microphone access failed.'
-      setStatusMessage(`Microphone error: ${message}`)
+      if (requestId !== micRequestIdRef.current) {
+        return
+      }
+
+      if (error instanceof DOMException && error.name === 'NotAllowedError') {
+        setStatusMessage('Microphone permission was denied. Please allow microphone access in your browser.')
+      } else if (error instanceof DOMException && error.name === 'NotFoundError') {
+        setStatusMessage('No microphone was found on this device.')
+      } else {
+        setStatusMessage('Could not access your microphone. Please check your browser permissions.')
+      }
     }
-  }, [micState, selectedLanguage, processRecordedAudio, handleMicEnd])
+  }, [aiPipelineLoaded, micState, processRecordedAudio, handleMicEnd])
 
   const handleTranslationToggle = useCallback((enabled: boolean) => {
     setTranslationEnabled(enabled)
   }, [])
 
+  const effectiveMicState = aiPipelineLoaded ? micState : 'disabled'
+
   // Render based on view
   if (view === 'landing') {
     return (
       <LandingPage
-        selectedLanguage={selectedLanguage}
-        onLanguageChange={setSelectedLanguage}
         roomCode={roomCode}
         onRoomCodeChange={setRoomCode}
         onCreateRoom={handleCreateRoom}
@@ -788,6 +924,7 @@ function App() {
         isJoining={isJoining}
         userName={userName}
         onUserNameChange={setUserName}
+        aiPipelineLoaded={aiPipelineLoaded}
       />
     )
   }
@@ -795,10 +932,10 @@ function App() {
   return (
     <MeetingRoom
       roomCode={roomId || ''}
-      userLanguage={selectedLanguage}
       participants={participants}
       subtitles={subtitles}
-      micState={micState}
+      micState={effectiveMicState}
+      aiPipelineLoaded={aiPipelineLoaded}
       translationEnabled={translationEnabled}
       statusMessage={statusMessage}
       generatedAudioUrl={generatedAudioUrl}

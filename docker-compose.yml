@@ -2,27 +2,49 @@ services:
   backend:
     build:
       context: ./backend
+      dockerfile: Dockerfile
     container_name: bolbridge-backend
     ports:
       - "8000:8000"
     environment:
-      HF_HOME: /root/.cache/huggingface
-      HF_HUB_OFFLINE: "1"
-      TRANSFORMERS_OFFLINE: "1"
-      HF_HUB_DISABLE_TELEMETRY: "1"
-      OMP_NUM_THREADS: "2"
-      MKL_NUM_THREADS: "2"
+      - HF_HOME=/home/appuser/.cache/huggingface
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-0}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-0}
+      - HF_HUB_DISABLE_TELEMETRY=1
+      - OMP_NUM_THREADS=${OMP_NUM_THREADS:-2}
+      - MKL_NUM_THREADS=${MKL_NUM_THREADS:-2}
+      - HF_TOKEN=${HF_TOKEN}
+      - PYTHONUNBUFFERED=1
     volumes:
-      - /home/krudr/.cache/huggingface:/root/.cache/huggingface:rw
+      - ${HF_CACHE_DIR:-./hf_cache}:/home/appuser/.cache/huggingface:rw
       - ./backend/generated_audio:/app/generated_audio
+      - ./backend/uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 4G
 
   frontend:
     build:
       context: ./frontend
+      dockerfile: Dockerfile
     container_name: bolbridge-frontend
     ports:
       - "3000:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     restart: unless-stopped

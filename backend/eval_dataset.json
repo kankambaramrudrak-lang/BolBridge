@@ -1,0 +1,48 @@
+{
+  "version": "1.0",
+  "description": "Evaluation dataset for BolBridge Hindi-to-Telugu ASR and translation adaptation.",
+  "samples": [
+    {
+      "id": "ordinary_1",
+      "category": "ordinary_hindi",
+      "hindi_reference": "नमस्ते, आप कैसे हैं? मैं आज घर पर हूँ।",
+      "telugu_reference": "నమస్తే, మీరు ఎలా ఉన్నారు? నేను ఈరోజు ఇంట్లో ఉన్నాను.",
+      "notes": "Basic greeting and two-sentence punctuation test"
+    },
+    {
+      "id": "names_1",
+      "category": "unfamiliar_names",
+      "hindi_reference": "मेरा नाम वेंकट है और मेरी दोस्त प्रिया हैदराबाद से आई है।",
+      "telugu_reference": "నా పేరు వెంకట్ మరియు నా స్నేహితురాలు ప్రియ హైదరాబాద్ నుండి వచ్చింది.",
+      "notes": "Indian names and city name"
+    },
+    {
+      "id": "regional_1",
+      "category": "regional_vocabulary",
+      "hindi_reference": "मैं तेलुगु सीखना चाहता हूँ क्योंकि मुझे विजयवाड़ा जाना है।",
+      "telugu_reference": "నాకు విజయవాడకు వెళ్లాల్సి ఉన్నందున నేను తెలుగు నేర్చుకోవాలనుకుంటున్నాను.",
+      "notes": "Regional language and city name"
+    },
+    {
+      "id": "hinglish_1",
+      "category": "mixed_hindi_english",
+      "hindi_reference": "आज ऑफिस में तीन बजे सॉफ्टवेयर प्रोजेक्ट की मीटिंग है।",
+      "telugu_reference": "ఈరోజు ఆఫీసులో మూడు గంటలకు సాఫ్ట్‌వేర్ ప్రాజెక్ట్ మీటింగ్ ఉంది.",
+      "notes": "Mixed Hindi-English technical/workplace terms"
+    },
+    {
+      "id": "long_conv_1",
+      "category": "longer_conversational",
+      "hindi_reference": "अरे यार, सुबह स्टेशन पर बहुत भीड़ थी। इसलिए मेरी ट्रेन छूट गई और मुझे इंटरनेट से दूसरी टिकट बुक करनी पड़ी।",
+      "telugu_reference": "అరే మిత్రమా, ఉదయం స్టేషన్‌లో చాలా రద్దీగా ఉంది. అందుకే నా రైలు మిస్ అయింది మరియు నేను ఇంటర్నెట్ ద్వారా మరో టికెట్ బుక్ చేయాల్సి వచ్చింది.",
+      "notes": "Multi-sentence conversational utterance (>10s natural speech)"
+    },
+    {
+      "id": "ambiguous_1",
+      "category": "context_ambiguous",
+      "hindi_reference": "कल मैं बस से आऊँगा, बस थोड़ा समय लगेगा।",
+      "telugu_reference": "రేపు నేను బస్సులో వస్తాను, కాస్త సమయం మాత్రమే పడుతుంది.",
+      "notes": "Ambiguous 'कल' (tomorrow with future tense) and 'बस' (vehicle vs only)"
+    }
+  ]
+}

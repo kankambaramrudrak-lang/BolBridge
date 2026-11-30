@@ -1,0 +1,196 @@
+{
+  "version": "1.0",
+  "description": "Configurable custom vocabulary for BolBridge context-aware speech recognition. Edit entries here without modifying application code.",
+  "settings": {
+    "base_prompts": {
+      "hi": "नमस्ते, यह हिंदी में एक स्वाभाविक बातचीत है।",
+      "te": "నమస్తే, ఇది తెలుగులో సహజమైన సంభాషణ."
+    },
+    "max_prompt_terms": 12,
+    "max_prompt_chars": 260,
+    "include_hotwords": true,
+    "max_hotwords": 10
+  },
+  "entries": [
+    {
+      "term": "आरव",
+      "language": "hi",
+      "category": "names",
+      "alternative_spellings": ["अरव"],
+      "pronunciation_hint": "aa-rav",
+      "notes": "Common Indian given name",
+      "enabled": true,
+      "priority": 2
+    },
+    {
+      "term": "प्रिया",
+      "language": "hi",
+      "category": "names",
+      "alternative_spellings": ["प्रीया"],
+      "pronunciation_hint": "pri-yaa",
+      "notes": "Common Indian given name",
+      "enabled": true,
+      "priority": 2
+    },
+    {
+      "term": "वेंकट",
+      "language": "hi",
+      "category": "names",
+      "alternative_spellings": ["वेंकटेश"],
+      "pronunciation_hint": "ven-kat",
+      "notes": "South Indian name frequently spoken in Hindi-Telugu conversations",
+      "enabled": true,
+      "priority": 2
+    },
+    {
+      "term": "हैदराबाद",
+      "language": "hi",
+      "category": "locations",
+      "alternative_spellings": ["हैदरावाद"],
+      "pronunciation_hint": "hai-de-raa-baad",
+      "notes": "Major city in Telangana",
+      "enabled": true,
+      "priority": 1
+    },
+    {
+      "term": "विजयवाड़ा",
+      "language": "hi",
+      "category": "locations",
+      "alternative_spellings": ["विजयवाडा"],
+      "pronunciation_hint": "vi-jay-vaa-daa",
+      "notes": "Major city in Andhra Pradesh",
+      "enabled": true,
+      "priority": 2
+    },
+    {
+      "term": "बेंगलुरु",
+      "language": "hi",
+      "category": "locations",
+      "alternative_spellings": ["बंगलौर"],
+      "pronunciation_hint": "ben-ga-lu-ru",
+      "notes": "Major tech hub",
+      "enabled": true,
+      "priority": 2
+    },
+    {
+      "term": "तेलुगु",
+      "language": "hi",
+      "category": "regional",
+      "alternative_spellings": ["तेलगू", "तिल्गु"],
+      "pronunciation_hint": "te-lu-gu",
+      "notes": "Language name",
+      "enabled": true,
+      "priority": 1
+    },
+    {
+      "term": "यार",
+      "language": "hi",
+      "category": "slang",
+      "alternative_spellings": [],
+      "pronunciation_hint": "yaar",
+      "notes": "Informal conversational filler/friend",
+      "enabled": true,
+      "priority": 3
+    },
+    {
+      "term": "बढ़िया",
+      "language": "hi",
+      "category": "slang",
+      "alternative_spellings": ["बडिया"],
+      "pronunciation_hint": "bad-hi-yaa",
+      "notes": "Colloquial expression meaning great/good",
+      "enabled": true,
+      "priority": 3
+    },
+    {
+      "term": "सॉफ्टवेयर",
+      "language": "hi",
+      "category": "technical",
+      "alternative_spellings": ["सॉफ़्टवेयर"],
+      "pronunciation_hint": "soft-ware",
+      "notes": "Technical term commonly used in Devanagari",
+      "enabled": true,
+      "priority": 2
+    },
+    {
+      "term": "इंटरनेट",
+      "language": "hi",
+      "category": "technical",
+      "alternative_spellings": [],
+      "pronunciation_hint": "in-ter-net",
+      "notes": "Technical/educational term",
+      "enabled": true,
+      "priority": 2
+    },
+    {
+      "term": "स्टेशन",
+      "language": "hi",
+      "category": "english_loanwords",
+      "alternative_spellings": [],
+      "pronunciation_hint": "sta-tion",
+      "notes": "Common English loanword in daily Indian speech",
+      "enabled": true,
+      "priority": 1
+    },
+    {
+      "term": "ऑफिस",
+      "language": "hi",
+      "category": "english_loanwords",
+      "alternative_spellings": ["ऑफ़िस"],
+      "pronunciation_hint": "of-fice",
+      "notes": "Common English loanword in daily Indian speech",
+      "enabled": true,
+      "priority": 1
+    },
+    {
+      "term": "मीटिंग",
+      "language": "hi",
+      "category": "mixed_expressions",
+      "alternative_spellings": [],
+      "pronunciation_hint": "mee-ting",
+      "notes": "Frequently used in Hinglish sentences",
+      "enabled": true,
+      "priority": 2
+    },
+    {
+      "term": "హైదరాబాద్",
+      "language": "te",
+      "category": "locations",
+      "alternative_spellings": [],
+      "pronunciation_hint": "hy-de-ra-bad",
+      "notes": "City name in Telugu",
+      "enabled": true,
+      "priority": 1
+    },
+    {
+      "term": "తెలుగు",
+      "language": "te",
+      "category": "regional",
+      "alternative_spellings": [],
+      "pronunciation_hint": "te-lu-gu",
+      "notes": "Language name in Telugu",
+      "enabled": true,
+      "priority": 1
+    },
+    {
+      "term": "బాగుంది",
+      "language": "te",
+      "category": "slang",
+      "alternative_spellings": [],
+      "pronunciation_hint": "baa-gun-di",
+      "notes": "Common conversational Telugu expression",
+      "enabled": true,
+      "priority": 2
+    },
+    {
+      "term": "ఆఫీసు",
+      "language": "te",
+      "category": "english_loanwords",
+      "alternative_spellings": ["ఆఫీస్"],
+      "pronunciation_hint": "of-fice",
+      "notes": "English loanword adapted into Telugu",
+      "enabled": true,
+      "priority": 2
+    }
+  ]
+}
